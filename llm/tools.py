@@ -60,6 +60,15 @@ def _build_generate_image_tool() -> dict[str, Any]:
                         ],
                         "default": "square_hd",
                     },
+                    "resolution": {
+                        "type": "string",
+                        "description": (
+                            "Output resolution tier. Venice only (ignored for "
+                            "fal); omit unless the user asks for a specific "
+                            "resolution, as not every Venice model supports it."
+                        ),
+                        "enum": ["1K", "2K", "4K"],
+                    },
                     "num_images": {
                         "type": "integer",
                         "description": "Number of images to generate.",

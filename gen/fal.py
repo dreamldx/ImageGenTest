@@ -208,6 +208,7 @@ async def generate_image_async(
     """Async version of :func:`generate_image`; see its docstring re `model`,
     `enable_prompt_expansion`, and `enable_safety_checker`."""
     model = model or DEFAULT_MODEL
+    extra_arguments.pop("resolution", None)  # Venice-only tier; fal sizes via image_size
     if not FAL_KEY:
         raise RuntimeError("FAL_KEY is not set in the environment (.env)")
     client = fal_client.AsyncClient(key=FAL_KEY)

@@ -130,9 +130,13 @@ async def generate_image_async(
     model: str | None = None,
     image_size: str = "square_hd",
     num_images: int = 1,
+    resolution: str | None = None,
     **extra_arguments: Any,
 ) -> dict:
     """Generate image(s) from a text prompt using a Venice model.
+
+    `resolution` (e.g. "1K", "2K", "4K") is sent only when given, and only
+    resolution-tier models accept it; others may reject it with a 400.
 
     `safe_mode` is off by default (Venice would otherwise blur adult
     content), matching the safety checker being off for fal.ai.
@@ -149,6 +153,8 @@ async def generate_image_async(
         "safe_mode": False,
         **extra_arguments,
     }
+    if resolution:
+        body["resolution"] = resolution
     with log_request("image.generate", "venice", body["model"]):
         async with _client() as client:
             response = await client.post("/image/generate", json=body)
