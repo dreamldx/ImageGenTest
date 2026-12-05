@@ -19,11 +19,13 @@ def _provider_property() -> dict[str, Any]:
     return {
         "type": "string",
         "description": (
-            "Which image provider to use. \"venice\": uncensored — REQUIRED "
-            "for anything NSFW, adult, or explicit (including editing NSFW "
-            "images), and the choice whenever unsure. \"fal\": highest "
-            "quality, but must never be used for NSFW prompts or NSFW "
-            "source images — only for requests that are clearly safe for work."
+            "Which image provider to use. \"wiro\": uncensored — the "
+            "default for anything NSFW, adult, or explicit (including "
+            "editing NSFW images), and the choice whenever unsure. "
+            "\"venice\": also uncensored, the backup for NSFW if wiro "
+            "fails. \"fal\": highest quality, but must never be used for "
+            "NSFW prompts or NSFW source images — only for requests that "
+            "are clearly safe for work."
         ),
         "enum": list(gen.PROVIDERS),
         "default": gen.get_provider_name(),
@@ -63,7 +65,7 @@ def _build_generate_image_tool() -> dict[str, Any]:
                     "resolution": {
                         "type": "string",
                         "description": (
-                            "Output resolution tier. Venice only (ignored for "
+                            "Output resolution tier. Wiro and Venice only (ignored for "
                             "fal); omit unless the user asks for a specific "
                             "resolution, as not every Venice model supports it."
                         ),

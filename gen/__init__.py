@@ -1,14 +1,14 @@
 """Image generation providers. Pick one with the ``IMAGE_PROVIDER``
-environment variable (``fal`` — the default — or ``venice``). Every provider
+environment variable (``fal`` — the default —, ``venice`` or ``wiro``). Every provider
 module exposes ``get_model``/``get_edit_model`` and
 ``generate_image_async``/``edit_image_async``."""
 
 import os
 from types import ModuleType
 
-from . import fal, venice
+from . import fal, venice, wiro
 
-PROVIDERS: dict[str, ModuleType] = {"fal": fal, "venice": venice}
+PROVIDERS: dict[str, ModuleType] = {"fal": fal, "venice": venice, "wiro": wiro}
 
 
 def get_provider_name(name: str | None = None) -> str:
