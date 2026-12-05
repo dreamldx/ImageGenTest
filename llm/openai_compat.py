@@ -15,6 +15,14 @@ import httpx
 from requestlog import log_request
 
 
+def format_error(exc: BaseException) -> str:
+    """Describe `exc` for the model: the type name plus message, since many
+    exceptions (timeouts, ``KeyError``, ...) have an empty or cryptic
+    ``str()``."""
+    message = str(exc).strip()
+    return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
+
+
 @dataclass(frozen=True)
 class Provider:
     name: str
@@ -118,7 +126,8 @@ async def run_with_tools(
     tool_handlers: dict[str, Callable[[dict[str, Any]], Awaitable[Any]]],
     model: Optional[str] = None,
     temperature: float = 0.7,
-    max_turns: int = 4,
+    max_turns: int = 50,
+    max_consecutive_errors: int = 2,
     on_message: Optional[Callable[[dict[str, Any]], Awaitable[None]]] = None,
 ) -> dict[str, Any]:
     """Run a chat-completion loop that lets the model call the given tools.
@@ -126,7 +135,10 @@ async def run_with_tools(
     Repeatedly sends ``messages`` to the model; whenever it responds with
     tool calls, each one is dispatched to ``tool_handlers`` by function name
     and the (JSON-serialized) result is fed back as a ``tool`` message, until
-    the model returns a plain answer (or ``max_turns`` is exhausted).
+    the model returns a plain answer, ``max_turns`` is exhausted, or
+    ``max_consecutive_errors`` tool calls in a row have failed (a result
+    with an ``error`` key). In the last two cases the model is asked one
+    final time, with no tools offered, to answer — i.e. report to the user.
 
     ``messages`` (the caller-supplied history) is never passed to
     ``on_message`` — only the assistant and tool messages this call
@@ -139,8 +151,11 @@ async def run_with_tools(
     """
     conversation = list(messages)
     message: dict[str, Any] = {}
+    consecutive_errors = 0
 
     for _ in range(max_turns):
+        if consecutive_errors >= max_consecutive_errors:
+            break
         data = await chat_completion_async(
             provider, conversation, model=model, temperature=temperature, tools=tools
         )
@@ -156,16 +171,23 @@ async def run_with_tools(
         for tool_call in tool_calls:
             function = tool_call["function"]
             name = function["name"]
-            arguments = json.loads(function.get("arguments") or "{}")
-
             handler = tool_handlers.get(name)
-            if handler is None:
-                result: Any = {"error": f"Unknown tool: {name}"}
-            else:
+            result: Any
+            try:
                 try:
+                    arguments = json.loads(function.get("arguments") or "{}")
+                except ValueError as exc:
+                    raise ValueError(f"Tool arguments are not valid JSON: {exc}") from exc
+                if handler is None:
+                    result = {"error": f"Unknown tool: {name}"}
+                else:
                     result = await handler(arguments)
-                except Exception as exc:  # noqa: BLE001 - surface the failure back to the LLM
-                    result = {"error": str(exc)}
+            except Exception as exc:  # noqa: BLE001 - surface the failure back to the LLM
+                result = {"error": format_error(exc)}
+            if isinstance(result, dict) and "error" in result:
+                consecutive_errors += 1
+            else:
+                consecutive_errors = 0
 
             tool_message = {
                 "role": "tool",
@@ -176,4 +198,26 @@ async def run_with_tools(
             if on_message is not None:
                 await on_message(tool_message)
 
+    # Out of turns, or tools keep failing, while the model still wanted to
+    # call tools: its last message has no text. Ask once more with no tools
+    # offered, so it has to answer (typically to report what failed) instead
+    # of the caller getting an empty reply. The note is transient: it goes
+    # to the model but is never persisted.
+    if consecutive_errors >= max_consecutive_errors:
+        conversation.append(
+            {
+                "role": "user",
+                "content": (
+                    "[System note: the last tool calls failed repeatedly. Do not call "
+                    "any more tools. Tell the user briefly what went wrong, in their "
+                    "language, and ask how they want to proceed.]"
+                ),
+            }
+        )
+    data = await chat_completion_async(
+        provider, conversation, model=model, temperature=temperature
+    )
+    message = extract_message(data)
+    if on_message is not None:
+        await on_message(message)
     return message

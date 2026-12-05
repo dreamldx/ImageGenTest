@@ -6,6 +6,7 @@ from contextvars import ContextVar
 from typing import Any, Awaitable, Callable
 
 import gen
+from llm.openai_compat import format_error
 
 # Set by the caller (per request) to turn image refs that aren't http(s) URLs
 # — local files, for providers that return image bytes — into hosted URLs
@@ -211,4 +212,4 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     try:
         return await handler(arguments)
     except Exception as exc:  # noqa: BLE001 - surface the failure back to the LLM
-        return {"error": str(exc)}
+        return {"error": format_error(exc)}
