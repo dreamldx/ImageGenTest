@@ -81,7 +81,12 @@ AGENT_SYSTEM_PROMPT = (
     "conversational request.\n"
     "The generated/edited image(s) are already shown to the user as "
     "attachments, so don't repeat the raw image URL in your reply — just "
-    "briefly describe what you made, in the same language the user used."
+    "briefly describe what you made, in the same language the user used.\n"
+    "Your reply is sent to Discord as several messages: every blank line (two "
+    "newlines) starts a new message, so only put a blank line where you want "
+    "a message break, and use single newlines within a message. Each message "
+    "must be under 2000 characters (Discord's limit); if your reply would be "
+    "longer, split it into several messages the same way."
 )
 
 # Separates the per-turn dynamic prompt from the user's actual text, so the
@@ -232,7 +237,7 @@ async def handle_prompt(message: discord.Message, prompt: str) -> None:
             return
 
         reply_text = final_message.get("content") or "好了。"
-        await thread.send(reply_text)
+        await discord_channel.send_text(thread, reply_text)
         remaining_urls = [url for url in image_urls if url not in posted_urls]
         if remaining_urls:
             await discord_channel.reply_with_images(thread, remaining_urls)

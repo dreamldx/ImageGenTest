@@ -185,8 +185,31 @@ async def reply_with_images(thread: discord.Thread, image_urls: list[str]) -> No
     await thread.send(content=f"已生成 {len(image_urls)} 张图片：", embeds=embeds)
 
 
+# Discord rejects messages whose content is longer than this.
+MESSAGE_LIMIT = 2000
+
+
+def split_message(text: str, limit: int = MESSAGE_LIMIT) -> list[str]:
+    """Split `text` into messages at blank lines (two newlines; the system
+    prompt tells the model to separate messages that way), regardless of
+    length, then hard-cut any piece still longer than `limit` every `limit`
+    characters. Empty pieces are dropped."""
+    chunks: list[str] = []
+    for piece in text.split("\n\n"):
+        piece = piece.strip()
+        chunks.extend(piece[start : start + limit] for start in range(0, len(piece), limit))
+    return chunks
+
+
+async def send_text(thread: discord.Thread, text: str) -> None:
+    """Send `text` to the thread, split across several messages when it is
+    over Discord's length limit."""
+    for chunk in split_message(text) or [text or "​"]:
+        await thread.send(chunk)
+
+
 async def reply_with_error(thread: discord.Thread, error: Exception) -> None:
-    await thread.send(f"图片生成失败：{error}")
+    await send_text(thread, f"图片生成失败：{error}")
 
 
 def run() -> None:
