@@ -27,12 +27,16 @@ CHAT_COMPLETIONS_URL = f"{OPENROUTER_BASE_URL}/chat/completions"
 
 DEFAULT_MODEL = os.getenv("OPENROUTER_MODEL", "deepseek/deepseek-v4.1-flash")
 
+# Must accept image input; used only for turns where the user attached images.
+VISION_MODEL = os.getenv("OPENROUTER_VISION_MODEL", "google/gemini-3.5-flash")
+
 PROVIDER = Provider(
     name="openrouter",
     base_url=OPENROUTER_BASE_URL,
     api_key=OPENROUTER_API_KEY,
     api_key_env="OPENROUTER_API_KEY",
     default_model=DEFAULT_MODEL,
+    vision_model=VISION_MODEL,
 )
 
 SYSTEM_PROMPT = (
@@ -111,7 +115,7 @@ async def run_with_tools(
     tool_handlers: dict[str, Callable[[dict[str, Any]], Awaitable[Any]]],
     model: str = DEFAULT_MODEL,
     temperature: float = 0.7,
-    max_turns: int = 4,
+    max_turns: int = 50,
     on_message: Optional[Callable[[dict[str, Any]], Awaitable[None]]] = None,
 ) -> dict[str, Any]:
     """Run the tool-calling loop against OpenRouter; see

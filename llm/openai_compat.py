@@ -22,6 +22,9 @@ class Provider:
     api_key: Optional[str]
     api_key_env: str
     default_model: str
+    # Model used for a request that includes images (`default_model` may be
+    # text-only). None: images aren't sent to the model.
+    vision_model: Optional[str] = None
     # Merged into every request body (e.g. Venice's `venice_parameters`).
     extra_body: dict[str, Any] = field(default_factory=dict)
 

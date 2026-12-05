@@ -21,12 +21,17 @@ VENICE_BASE_URL = "https://api.venice.ai/api/v1"
 
 DEFAULT_MODEL = os.getenv("VENICE_MODEL", "deepseek-v4-1-flash-1017-uncensored")
 
+# Must accept image input and support function calling; used only for turns
+# where the user attached images.
+VISION_MODEL = os.getenv("VENICE_VISION_MODEL", DEFAULT_MODEL)
+
 PROVIDER = Provider(
     name="venice",
     base_url=VENICE_BASE_URL,
     api_key=VENICE_API_KEY,
     api_key_env="VENICE_API_KEY",
     default_model=DEFAULT_MODEL,
+    vision_model=VISION_MODEL,
     # Venice prepends its own system prompt by default; turn that off so the
     # model only sees ours (AGENT_SYSTEM_PROMPT).
     extra_body={"venice_parameters": {"include_venice_system_prompt": False}},

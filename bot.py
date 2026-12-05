@@ -181,10 +181,20 @@ async def handle_prompt(message: discord.Message, prompt: str) -> None:
     user_message = {"role": "user", "content": user_content}
     await persistent.add_message_async(thread_id, user_message)
 
-    llm_user_message = {
-        "role": "user",
-        "content": f"{_build_dynamic_prompt()}{DYNAMIC_PROMPT_SEPARATOR}{user_content}",
-    }
+    llm_provider = llm.get_provider()
+    llm_text = f"{_build_dynamic_prompt()}{DYNAMIC_PROMPT_SEPARATOR}{user_content}"
+    # Let the LLM actually see this turn's uploads: send them as image parts
+    # and switch to the provider's vision model. Only this turn — stored
+    # history keeps the URL text, as Discord CDN links expire.
+    llm_model = None
+    llm_content: Any = llm_text
+    if attachment_image_urls and llm_provider.vision_model:
+        llm_model = llm_provider.vision_model
+        llm_content = [
+            {"type": "text", "text": llm_text},
+            *({"type": "image_url", "image_url": {"url": url}} for url in attachment_image_urls),
+        ]
+    llm_user_message = {"role": "user", "content": llm_content}
     conversation = [{"role": "system", "content": AGENT_SYSTEM_PROMPT}, *history, llm_user_message]
 
     image_urls: list[str] = []
@@ -210,8 +220,9 @@ async def handle_prompt(message: discord.Message, prompt: str) -> None:
     async with thread.typing():
         try:
             final_message = await openai_compat.run_with_tools(
-                llm.get_provider(),
+                llm_provider,
                 conversation,
+                model=llm_model,
                 tools=tools.get_tools(),
                 tool_handlers=tools.TOOL_HANDLERS,
                 on_message=persist,
